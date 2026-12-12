@@ -19,6 +19,31 @@ const RISKY_TILE_CONFIG = {
     }
 };
 
+const IMAGE_ASSETS = {
+    tileHidden: "",  
+    tileRevealed: "",   
+    flag: "",         
+    mine: "",           
+    mineExploded: "",  
+    riskyTileBadge: "",  
+    flagButtonIcon: "", 
+    trophyVictory: "", 
+    gambleIcon: ""   
+};
+
+const SOUND_ASSETS = {
+    tileSelect: "",      
+    riskyTile: "",        
+    tileFlag: "",        
+    victory: "",  
+    mineExplosion: "" 
+};
+
+// When SOUND_ASSETS[key] is "", plays a subtle Web Audio API placeholder tone.
+// Set to false if you want silence until you add your own sound files.
+const USE_SYNTH_SOUND_FALLBACK = true;
+
+
 // Game State:
 const HIGH_STAKES_MULTIPLIER = 2;
 const METRICS_STORAGE_KEY = "riskyMinesweeperMetrics_v1";
@@ -94,26 +119,31 @@ function setMines() {
 
 function startGame() {
     document.getElementById("mines-count").innerText = minesCount;
-    document.getElementById("flag-button").addEventListener("click", setFlag);
     setMines();
 
+    const boardElement = document.getElementById("board");
+    boardElement.innerHTML = "";
+    board = [];
+
+    // Populate the board grid
     for (let r = 0; r < rows; r++) {
         let row = [];
         for (let c = 0; c < columns; c++) {
             let tile = document.createElement("div");
             tile.id = r.toString() + "-" + c.toString();
-            tile.addEventListener("click", clickTile);
+            tile.dataset.flagged = "false";
 
             applyTileBackground(tile, false);
 
             tile.addEventListener("click", clickTile);
             tile.addEventListener("contextmenu", rightClickTile);
 
-            document.getElementById("board").append(tile);
+            boardElement.append(tile);
             row.push(tile);
         }
         board.push(row);
     }
+
     updateScoreUI();
     updateMetricsUI();
     updateControlsUI();
@@ -127,29 +157,38 @@ function resetGame() {
     totalScore = 0;
     flagEnabled = false;
     gameOver = false;
+
     document.getElementById("flag-button").style.backgroundColor = "lightgray";
     document.getElementById("result-screen").classList.add("hidden");
     document.getElementById("result-screen").classList.remove("victory-theme", "bust-theme");
     showStatusMessage("New round started! Uncover tiles or gamble on high-mine zones.");
+
     startGame();
 }
+
 // Guarantees the player's very first click of a round never hits a mine
 function relocateMineFromFirstClick(clickedId) {
     const index = minesLocation.indexOf(clickedId);
     if (index === -1) {
         return;
     }
+
     minesLocation.splice(index, 1);
+
     while (minesLocation.length < minesCount) {
         let r = Math.floor(Math.random() * rows);
         let c = Math.floor(Math.random() * columns);
         let candidateId = r.toString() + "-" + c.toString();
+
         if (candidateId !== clickedId && !minesLocation.includes(candidateId)) {
             minesLocation.push(candidateId);
         }
     }
 }
 
+/* =========================================================
+   6. PLAYER CONTROLS & TILE CLICK HANDLERS
+   ========================================================= */
 function setFlag() {
     if (flagEnabled) {
         flagEnabled = false;
@@ -159,7 +198,6 @@ function setFlag() {
         document.getElementById("flag-button").style.backgroundColor = "darkgray";
     }
 }
-
 
 function toggleGambleMode() {
     // Lock gamble stakes once the first tile has been uncovered so players cannot toggle mid-round
@@ -196,29 +234,54 @@ function clickTile() {
     }
 
     let tile = this;
+
+    // Flag placement mode
     if (flagEnabled) {
-        if (tile.innerText == "") {
-            tile.innerText = "🚩";
-        }
-        else if (tile.innerText == "🚩") {
-            tile.innerText = "";
-        }
+        toggleTileFlag(tile);
         return;
     }
 
+    // Prevent accidentally clicking a tile the player already flagged
+    if (isTileFlagged(tile)) {
+        return;
+    }
+
+    // First-click protection: relocate mine if the very first click lands on one
+    if (tilesClicked === 0 && minesLocation.includes(tile.id)) {
+        relocateMineFromFirstClick(tile.id);
+    }
+
+    // Check if the player hit a mine
     if (minesLocation.includes(tile.id)) {
-        // alert("GAME OVER");
-        gameOver = true;
-        revealMines();
+        handleGameOver(tile);
         return;
     }
 
+    // Safe tile uncovered: track risky tiles before & after flood-fill
+    let riskyCountBefore = riskyTilesCount;
+    let riskyScoreBefore = riskyScore;
 
     let coords = tile.id.split("-"); // "0-0" -> ["0", "0"]
-    let r = parseInt(coords[0]);
-    let c = parseInt(coords[1]);
+    let r = parseInt(coords[0], 10);
+    let c = parseInt(coords[1], 10);
+
     checkMine(r, c);
 
+    // Update live score: Risky Points + Total Tiles Uncovered = Score
+    totalScore = riskyScore + tilesClicked;
+    updateScoreUI();
+    updateControlsUI();
+
+    if (!gameOver) {
+        if (riskyTilesCount > riskyCountBefore) {
+            let gainedPoints = riskyScore - riskyScoreBefore;
+            playSound("riskyTile");
+            showStatusMessage("🎰 Risky Hit! +" + gainedPoints + " gamble points added to your pot!");
+        } else {
+            playSound("tileSelect");
+            showStatusMessage("Safe tile uncovered. Keep pushing your luck!");
+        }
+    }
 }
 
 function revealMines() {
