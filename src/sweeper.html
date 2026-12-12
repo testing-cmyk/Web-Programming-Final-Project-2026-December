@@ -14,12 +14,25 @@
         <br>
         <button id="flag-button">🚩</button>
         
+        <!-- Result panel -->
+        <section id="result-screen" class="info-box hidden">
+            <div id="result-header">
+                <span id="result-icon">🏆</span>
+                <h2 id="result-title">Round Complete</h2>
+            </div>
+            <p id="result-message"></p>
+            <p id="result-summary"></p>
+            <p id="result-timestamp"></p>
+        </section>
 
         <!-- metrics panel -->
         <section id="metrics-panel" class="info-box">
             <div class="stat-row">
                 <span>✅ Successes: <span id="success-count">0</span></span>
                 <span>💥 Fails: <span id="fail-count">0</span></span>
+            </div>
+            <div class="timestamp-row">
+                <span>🕒 Last Completion: <span id="completion-timestamp">Not yet completed</span></span>
             </div>
             <div class="metrics-actions">
                 <button id="reset-stats-button" type="button">Reset Session Metrics</button>
