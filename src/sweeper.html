@@ -9,12 +9,23 @@
     </head>
 
     <body>
-        <h1>Mines: <span id="mines-count">0</span></h1>
-        <div id="board"></div>
-        <br>
-        <button id="flag-button">🚩</button>
         
-
+ <!-- Status panel gimmicks -->
+        <section id="score-panel" class="info-box">
+            <div class="stat-row">
+                <span>🎯 Risky Tiles: <span id="risky-count">0</span> (+<span id="risky-points">0</span> pts)</span>
+                <span>⬜ Tiles Uncovered: <span id="tiles-uncovered">0</span></span>
+            </div>
+            <div class="score-total-row">
+                <span>🏆 Score: <span id="total-score">0</span></span>
+                <span class="formula-hint">(Risky Pts + Tiles = Score)</span>
+            </div>
+            <div id="risky-legend">
+                Payouts — 3💣: +3 | 4💣: +10 | 5💣: +25 | 6+💣: +50
+                <span id="stakes-badge">(1x Standard)</span>
+            </div>
+            <div id="status-message">Click a tile to start! Higher nearby mines = bigger gamble payout.</div>
+        </section>
         <!-- board container -->
             <main>
                 <div id="board"></div>

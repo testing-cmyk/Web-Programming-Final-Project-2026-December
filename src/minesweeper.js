@@ -35,9 +35,20 @@ let flagEnabled = false;
 
 let gameOver = false;
 
-window.onload = function() {
-    startGame();
-}
+// Gambling & Score state
+let riskyTilesCount = 0; // Count of risky tiles uncovered this round
+let riskyScore = 0;      // Score value accumulated from risky tiles
+let totalScore = 0;      // riskyScore + tilesClicked
+let highStakesMode = false;
+// Audio state
+let soundEnabled = true;
+let audioContext = null;
+// Persistent session metrics (survive across New Game rounds)
+let sessionMetrics = {
+    successCount: 0,
+    failCount: 0,
+    lastCompletionTimestamp: "Not yet completed"
+};
 
 window.onload = function () {
     loadSessionMetrics();
