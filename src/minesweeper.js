@@ -4,10 +4,11 @@ const BOARD_CONFIG = {
     columns: 8,
     minesCount: 10
 };
+
 const RISKY_TILE_CONFIG = {
-    // Minimum nearby bombs required to qualify as a risky tile. 3, 4, and 5+ nearby bombs all reward risk; 4 and 5+ give massive bonuses.
-    // Change to 4 if 4+ bomb tiles to count.
+    // Minimum nearby bombs required to qualify as a risky tile. Set to 3, 4, and 5+ nearby bombs all reward risk; 4 and 5+ give massive bonuses. Change to 4 if you only want 4+ bomb tiles to count.
     threshold: 3,
+
     // Risky score payout table by adjacent mine count
     payouts: {
         3: 3,    // Moderate risk (3 bombs nearby)
@@ -19,45 +20,41 @@ const RISKY_TILE_CONFIG = {
     }
 };
 
+const HIGH_STAKES_MULTIPLIER = 2;
+const METRICS_STORAGE_KEY = "riskyMinesweeperMetrics_v1";
 const IMAGE_ASSETS = {
     tileHidden: "",  
-    tileRevealed: "",   
-    flag: "",         
-    mine: "",           
+    tileRevealed: "",    
+    flag: "",       
+    mine: "",    
     mineExploded: "",  
-    riskyTileBadge: "",  
-    flagButtonIcon: "", 
-    trophyVictory: "", 
+    riskyTileBadge: "", 
+    flagButtonIcon: "",  
+    trophyVictory: "",   
     gambleIcon: ""   
 };
 
 const SOUND_ASSETS = {
-    tileSelect: "",      
-    riskyTile: "",        
-    tileFlag: "",        
-    victory: "",  
-    mineExplosion: "" 
+    tileSelect: "",  
+    riskyTile: "",   
+    tileFlag: "",     
+    victory: "",    
+    mineExplosion: ""   
 };
 
-// When SOUND_ASSETS[key] is "", plays a subtle Web Audio API placeholder tone.
-// Set to false if you want silence until you add your own sound files.
 const USE_SYNTH_SOUND_FALLBACK = true;
 
-
 // Game State:
-const HIGH_STAKES_MULTIPLIER = 2;
-const METRICS_STORAGE_KEY = "riskyMinesweeperMetrics_v1";
-
 let board = [];
-let rows = 8;
-let columns = 8;
+let rows = BOARD_CONFIG.rows;
+let columns = BOARD_CONFIG.columns;
 
-let minesCount = 10;
-let minesLocation = []; // "2-2", "3-4", "2-1"
+let minesCount = BOARD_CONFIG.minesCount;
+let minesLocation = []; // e.g. ["2-2", "3-4", "2-1"]
 
-let tilesClicked = 0; //goal to click all tiles except the ones containing mines
+let tilesClicked = 0;   // Total safe tiles uncovered in the current round
+let flagsPlaced = 0;    // Current number of flagged tiles on the board
 let flagEnabled = false;
-
 let gameOver = false;
 
 // Gambling & Score state
@@ -65,9 +62,11 @@ let riskyTilesCount = 0; // Count of risky tiles uncovered this round
 let riskyScore = 0;      // Score value accumulated from risky tiles
 let totalScore = 0;      // riskyScore + tilesClicked
 let highStakesMode = false;
+
 // Audio state
 let soundEnabled = true;
 let audioContext = null;
+
 // Persistent session metrics (survive across New Game rounds)
 let sessionMetrics = {
     successCount: 0,
@@ -75,14 +74,14 @@ let sessionMetrics = {
     lastCompletionTimestamp: "Not yet completed"
 };
 
+// to prevent refreshes
 window.onload = function () {
     loadSessionMetrics();
     bindUIEvents();
     renderStaticAssetPlaceholders();
     startGame();
 };
-// Refresh prevention: warns the player before reloading or closing
-// whenever they have board progress so they do not lose their round.
+
 window.addEventListener("beforeunload", function (event) {
     if (hasActiveProgress()) {
         event.preventDefault();
@@ -90,9 +89,11 @@ window.addEventListener("beforeunload", function (event) {
         event.returnValue = "";
     }
 });
+
 function hasActiveProgress() {
     return tilesClicked > 0 || flagsPlaced > 0 || gameOver;
 }
+
 function bindUIEvents() {
     document.getElementById("flag-button").addEventListener("click", setFlag);
     document.getElementById("gamble-button").addEventListener("click", toggleGambleMode);
@@ -103,8 +104,10 @@ function bindUIEvents() {
 
 // please dont touch this gabriel
 function setMines() {
+    minesLocation = [];
     let minesLeft = minesCount;
-    while (minesLeft > 0) { 
+
+    while (minesLeft > 0) {
         let r = Math.floor(Math.random() * rows);
         let c = Math.floor(Math.random() * columns);
         let id = r.toString() + "-" + c.toString();
@@ -116,7 +119,6 @@ function setMines() {
     }
 }
 
-
 function startGame() {
     document.getElementById("mines-count").innerText = minesCount;
     setMines();
@@ -125,7 +127,6 @@ function startGame() {
     boardElement.innerHTML = "";
     board = [];
 
-    // Populate the board grid
     for (let r = 0; r < rows; r++) {
         let row = [];
         for (let c = 0; c < columns; c++) {
@@ -186,9 +187,7 @@ function relocateMineFromFirstClick(clickedId) {
     }
 }
 
-/* =========================================================
-   6. PLAYER CONTROLS & TILE CLICK HANDLERS
-   ========================================================= */
+// Player controls
 function setFlag() {
     if (flagEnabled) {
         flagEnabled = false;
@@ -284,18 +283,110 @@ function clickTile() {
     }
 }
 
-function revealMines() {
-    for (let r= 0; r < rows; r++) {
-        for (let c = 0; c < columns; c++) {
-            let tile = board[r][c];
-            if (minesLocation.includes(tile.id)) {
-                tile.innerText = "💣";
-                tile.style.backgroundColor = "red";                
-            }
-        }
+function toggleTileFlag(tile) {
+    if (isTileFlagged(tile)) {
+        setTileFlagged(tile, false);
+    } else {
+        setTileFlagged(tile, true);
+    }
+    playSound("tileFlag");
+}
+
+function isTileFlagged(tile) {
+    return tile.dataset.flagged === "true";
+}
+
+function setTileFlagged(tile, shouldFlag) {
+    if (shouldFlag && !isTileFlagged(tile)) {
+        tile.dataset.flagged = "true";
+        flagsPlaced += 1;
+        renderAssetOrEmoji(tile, IMAGE_ASSETS.flag, "🚩", "custom-asset-icon");
+    } else if (!shouldFlag && isTileFlagged(tile)) {
+        tile.dataset.flagged = "false";
+        flagsPlaced = Math.max(0, flagsPlaced - 1);
+        tile.innerHTML = "";
+    }
+
+    if (!gameOver) {
+        document.getElementById("mines-count").innerText = minesCount - flagsPlaced;
     }
 }
 
+//  mine checking
+function checkMine(r, c) {
+    if (r < 0 || r >= rows || c < 0 || c >= columns) {
+        return;
+    }
+
+    let tile = board[r][c];
+    if (tile.classList.contains("tile-clicked")) {
+        return;
+    }
+
+    // Clear any flag if flood-fill safely uncovers this tile
+    if (isTileFlagged(tile)) {
+        setTileFlagged(tile, false);
+    }
+
+    tile.classList.add("tile-clicked");
+    applyTileBackground(tile, true);
+    tilesClicked += 1;
+
+    let minesFound = 0;
+
+    // Top 3 neighbors
+    minesFound += checkTile(r - 1, c - 1);
+    minesFound += checkTile(r - 1, c);
+    minesFound += checkTile(r - 1, c + 1);
+
+    // Left and right neighbors
+    minesFound += checkTile(r, c - 1);
+    minesFound += checkTile(r, c + 1);
+
+    // Bottom 3 neighbors
+    minesFound += checkTile(r + 1, c - 1);
+    minesFound += checkTile(r + 1, c);
+    minesFound += checkTile(r + 1, c + 1);
+
+    if (minesFound > 0) {
+        tile.innerText = minesFound;
+        tile.classList.add("x" + minesFound.toString());
+
+        // Gambling reward for uncovering risky high-number tiles
+        if (minesFound >= RISKY_TILE_CONFIG.threshold) {
+            applyRiskyTileReward(tile, minesFound);
+        }
+    } else {
+        tile.innerText = "";
+
+        // Flood-fill empty neighbors
+        checkMine(r - 1, c - 1);
+        checkMine(r - 1, c);
+        checkMine(r - 1, c + 1);
+
+        checkMine(r, c - 1);
+        checkMine(r, c + 1);
+
+        checkMine(r + 1, c - 1);
+        checkMine(r + 1, c);
+        checkMine(r + 1, c + 1);
+    }
+
+    // Check Victory condition (guard with !gameOver so recursion triggers victory only once)
+    if (!gameOver && tilesClicked === rows * columns - minesCount) {
+        handleVictory();
+    }
+}
+
+function checkTile(r, c) {
+    if (r < 0 || r >= rows || c < 0 || c >= columns) {
+        return 0;
+    }
+    if (minesLocation.includes(r.toString() + "-" + c.toString())) {
+        return 1;
+    }
+    return 0;
+}
 
 function getRiskyTilePoints(minesFound) {
     if (RISKY_TILE_CONFIG.payouts[minesFound] !== undefined) {
@@ -330,9 +421,7 @@ function applyRiskyTileReward(tile, minesFound) {
     }
 }
 
-/* =========================================================
-   8. VICTORY & GAME OVER OUTCOMES
-   ========================================================= */
+// Victory and game over stuff
 function handleVictory() {
     gameOver = true;
     totalScore = riskyScore + tilesClicked;
@@ -396,67 +485,239 @@ function revealMines(triggeredTile) {
     }
 }
 
-function checkMine(r, c) {
-    if (r < 0 || r >= rows || c < 0 || c >= columns) {
-        return;
-    }
-    if (board[r][c].classList.contains("tile-clicked")) {
-        return;
-    }
+// SFX, image, and a bunch of other asset variables
+function renderStaticAssetPlaceholders() {
+    const flagBtn = document.getElementById("flag-button");
+    renderAssetOrEmoji(flagBtn, IMAGE_ASSETS.flagButtonIcon, "🚩", "ui-asset-icon");
 
-    board[r][c].classList.add("tile-clicked");
-    tilesClicked += 1;
+    const gambleIconEl = document.getElementById("gamble-icon");
+    renderAssetOrEmoji(gambleIconEl, IMAGE_ASSETS.gambleIcon, "🎲", "ui-asset-icon");
+}
 
-    let minesFound = 0;
+function renderAssetOrEmoji(element, imagePath, fallbackEmoji, cssClass) {
+    const trimmedPath = (imagePath || "").trim();
+    element.innerHTML = "";
 
-    //top 3
-    minesFound += checkTile(r-1, c-1);      //top left
-    minesFound += checkTile(r-1, c);        //top 
-    minesFound += checkTile(r-1, c+1);      //top right
-
-    //left and right
-    minesFound += checkTile(r, c-1);        //left
-    minesFound += checkTile(r, c+1);        //right
-
-    //bottom 3
-    minesFound += checkTile(r+1, c-1);      //bottom left
-    minesFound += checkTile(r+1, c);        //bottom 
-    minesFound += checkTile(r+1, c+1);      //bottom right
-
-    if (minesFound > 0) {
-        board[r][c].innerText = minesFound;
-        board[r][c].classList.add("x" + minesFound.toString());
-    }
-    else {
-        board[r][c].innerText = "";
-        
-        //top 3
-        checkMine(r-1, c-1);    //top left
-        checkMine(r-1, c);      //top
-        checkMine(r-1, c+1);    //top right
-
-        //left and right
-        checkMine(r, c-1);      //left
-        checkMine(r, c+1);      //right
-
-        //bottom 3
-        checkMine(r+1, c-1);    //bottom left
-        checkMine(r+1, c);      //bottom
-        checkMine(r+1, c+1);    //bottom right
-    }
-
-    if (tilesClicked == rows * columns - minesCount) {
-        document.getElementById("mines-count").innerText = "Cleared";
-        gameOver = true;
+    if (trimmedPath !== "") {
+        const img = document.createElement("img");
+        img.src = trimmedPath;
+        img.alt = fallbackEmoji;
+        img.className = cssClass;
+        img.onerror = function () {
+            element.innerHTML = "";
+            element.textContent = fallbackEmoji;
+        };
+        element.appendChild(img);
+    } else {
+        element.textContent = fallbackEmoji;
     }
 }
 
-function checkTile(r, c) {
-    if (r < 0 || r >= rows || c < 0 || c >= columns) {
-        return 0;
+function applyTileBackground(tile, isRevealed) {
+    const bgPath = isRevealed
+        ? IMAGE_ASSETS.tileRevealed.trim()
+        : IMAGE_ASSETS.tileHidden.trim();
+
+    if (bgPath !== "") {
+        tile.style.backgroundImage = "url('" + bgPath + "')";
+    } else {
+        tile.style.backgroundImage = "";
     }
-    if (minesLocation.includes(r.toString() + "-" + c.toString())) {
-        return 1;
+}
+
+function playSound(soundKey) {
+    if (!soundEnabled) {
+        return;
     }
-    return 0;
+
+    const soundPath = (SOUND_ASSETS[soundKey] || "").trim();
+    if (soundPath !== "") {
+        try {
+            const audio = new Audio(soundPath);
+            audio.play().catch(function () {
+                // Fallback gently if audio file fails to load or autoplay is blocked
+                if (USE_SYNTH_SOUND_FALLBACK) {
+                    playSynthFallback(soundKey);
+                }
+            });
+            return;
+        } catch (err) {
+            // Fall through to synth fallback below
+        }
+    }
+
+    if (USE_SYNTH_SOUND_FALLBACK) {
+        playSynthFallback(soundKey);
+    }
+}
+
+function playSynthFallback(soundKey) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+            return;
+        }
+        if (!audioContext) {
+            audioContext = new AudioCtx();
+        }
+        if (audioContext.state === "suspended") {
+            audioContext.resume();
+        }
+
+        const now = audioContext.currentTime;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+
+        if (soundKey === "tileSelect") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, now);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now);
+            osc.stop(now + 0.08);
+        } else if (soundKey === "riskyTile") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(587, now);
+            osc.frequency.setValueAtTime(880, now + 0.07);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now);
+            osc.stop(now + 0.22);
+        } else if (soundKey === "tileFlag") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(380, now);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now);
+            osc.stop(now + 0.06);
+        } else if (soundKey === "victory") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(523, now);
+            osc.frequency.setValueAtTime(659, now + 0.1);
+            osc.frequency.setValueAtTime(784, now + 0.2);
+            osc.frequency.setValueAtTime(1046, now + 0.3);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.start(now);
+            osc.stop(now + 0.55);
+        } else if (soundKey === "mineExplosion") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(170, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.start(now);
+            osc.stop(now + 0.38);
+        }
+    } catch (err) {
+        // Silently ignore audio errors in restricted environments
+    }
+}
+
+// UI and result screen
+function updateScoreUI() {
+    document.getElementById("risky-count").innerText = riskyTilesCount;
+    document.getElementById("risky-points").innerText = riskyScore;
+    document.getElementById("tiles-uncovered").innerText = tilesClicked;
+    document.getElementById("total-score").innerText = totalScore;
+}
+
+function updateMetricsUI() {
+    document.getElementById("success-count").innerText = sessionMetrics.successCount;
+    document.getElementById("fail-count").innerText = sessionMetrics.failCount;
+    document.getElementById("completion-timestamp").innerText = sessionMetrics.lastCompletionTimestamp;
+}
+
+function updateControlsUI() {
+    const gambleButton = document.getElementById("gamble-button");
+    const gambleStatus = document.getElementById("gamble-status");
+    const stakesBadge = document.getElementById("stakes-badge");
+    const soundButton = document.getElementById("sound-button");
+
+    gambleStatus.innerText = highStakesMode ? "ON" : "OFF";
+    gambleButton.classList.toggle("gamble-active", highStakesMode);
+    gambleButton.disabled = tilesClicked > 0 || gameOver;
+
+    stakesBadge.innerText = highStakesMode ? "(2x High-Stakes)" : "(1x Standard)";
+    soundButton.innerText = soundEnabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
+}
+
+function showStatusMessage(message) {
+    document.getElementById("status-message").innerText = message;
+}
+
+function showResultScreen(isVictory, timestamp, riskyPointsAmount) {
+    const resultScreen = document.getElementById("result-screen");
+    const resultIcon = document.getElementById("result-icon");
+    const resultTitle = document.getElementById("result-title");
+    const resultMessage = document.getElementById("result-message");
+    const resultSummary = document.getElementById("result-summary");
+    const resultTimestamp = document.getElementById("result-timestamp");
+
+    resultScreen.classList.remove("hidden", "victory-theme", "bust-theme");
+
+    if (isVictory) {
+        resultScreen.classList.add("victory-theme");
+        renderAssetOrEmoji(resultIcon, IMAGE_ASSETS.trophyVictory, "🏆", "ui-asset-icon");
+        resultTitle.innerText = "VICTORY! Board Cleared!";
+        resultMessage.innerText = "You kept all " + riskyPointsAmount + " risky gamble points!";
+    } else {
+        resultScreen.classList.add("bust-theme");
+        const bustAsset = IMAGE_ASSETS.mineExploded || IMAGE_ASSETS.mine;
+        renderAssetOrEmoji(resultIcon, bustAsset, "💥", "ui-asset-icon");
+        resultTitle.innerText = "GAME OVER! Mine Triggered!";
+        resultMessage.innerText = "Bust! You lost " + riskyPointsAmount + " risky gamble points.";
+    }
+
+    resultSummary.innerText =
+        "Risky Tiles: " + riskyTilesCount +
+        " | Tiles Uncovered: " + tilesClicked +
+        " | Final Score: " + totalScore;
+    resultTimestamp.innerText = "Completed at: " + timestamp;
+}
+
+function formatTimestamp(date) {
+    return date.toLocaleString();
+}
+
+function loadSessionMetrics() {
+    try {
+        const raw = localStorage.getItem(METRICS_STORAGE_KEY);
+        if (!raw) {
+            return;
+        }
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.successCount === "number") {
+            sessionMetrics.successCount = parsed.successCount;
+        }
+        if (typeof parsed.failCount === "number") {
+            sessionMetrics.failCount = parsed.failCount;
+        }
+        if (typeof parsed.lastCompletionTimestamp === "string") {
+            sessionMetrics.lastCompletionTimestamp = parsed.lastCompletionTimestamp;
+        }
+    } catch (err) {
+        // Fallback to in-memory metrics if localStorage is unavailable
+    }
+}
+
+function saveSessionMetrics() {
+    try {
+        localStorage.setItem(METRICS_STORAGE_KEY, JSON.stringify(sessionMetrics));
+    } catch (err) {
+        // Ignore storage errors in restricted environments
+    }
+}
+
+function resetSessionMetrics() {
+    sessionMetrics = {
+        successCount: 0,
+        failCount: 0,
+        lastCompletionTimestamp: "Not yet completed"
+    };
+    saveSessionMetrics();
+    updateMetricsUI();
+    showStatusMessage("Session metrics reset.");
 }
