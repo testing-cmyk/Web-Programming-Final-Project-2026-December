@@ -3,14 +3,17 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Minesweeper But the game promotes Stupid play</title>
+        <title>Minesweeper But the game promotes Stupid play</title>
         <link rel="stylesheet" href="minesweeper.css">
-        <script src="minesweeper.js"></script>
+        <script src="minesweeper.js" defer></script>
     </head>
 
     <body>
-        
- <!-- Status panel gimmicks -->
+        <!-- Status panel gimmicks -->
+        <header id="game-header">
+            <h1>Mines: <span id="mines-count">0</span></h1>
+        </header>
+
         <section id="score-panel" class="info-box">
             <div class="stat-row">
                 <span>🎯 Risky Tiles: <span id="risky-count">0</span> (+<span id="risky-points">0</span> pts)</span>
@@ -26,20 +29,25 @@
             </div>
             <div id="status-message">Click a tile to start! Higher nearby mines = bigger gamble payout.</div>
         </section>
+
         <!-- board container -->
-            <main>
-                <div id="board"></div>
-            </main>
+        <main>
+            <div id="board"></div>
+        </main>
+
         <!-- control panel section -->
         <section id="controls">
             <!-- Flag mode toggle (keeps original #flag-button ID) -->
             <button id="flag-button" type="button" title="Toggle Flag Mode (or Right-Click a tile)">🚩</button>
+
             <!-- High-Stakes Gamble toggle (2x risky payouts, total bust on mine) -->
             <button id="gamble-button" class="control-button" type="button" title="Toggle High-Stakes Gamble Mode (2x risky points, 0 score on bust)">
                 <span id="gamble-icon">🎲</span> 2x Risk: <span id="gamble-status">OFF</span>
             </button>
+
             <!-- Audio toggle -->
             <button id="sound-button" class="control-button" type="button" title="Toggle Sound Effects">🔊 Sound: ON</button>
+
             <!-- Reset board without refreshing the page -->
             <button id="reset-button" class="control-button" type="button" title="Start a New Round">🔄 New Game</button>
         </section>
