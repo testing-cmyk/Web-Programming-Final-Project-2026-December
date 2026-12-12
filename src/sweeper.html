@@ -14,6 +14,25 @@
         <br>
         <button id="flag-button">🚩</button>
         
+
+        <!-- board container -->
+            <main>
+                <div id="board"></div>
+            </main>
+        <!-- control panel section -->
+        <section id="controls">
+            <!-- Flag mode toggle (keeps original #flag-button ID) -->
+            <button id="flag-button" type="button" title="Toggle Flag Mode (or Right-Click a tile)">🚩</button>
+            <!-- High-Stakes Gamble toggle (2x risky payouts, total bust on mine) -->
+            <button id="gamble-button" class="control-button" type="button" title="Toggle High-Stakes Gamble Mode (2x risky points, 0 score on bust)">
+                <span id="gamble-icon">🎲</span> 2x Risk: <span id="gamble-status">OFF</span>
+            </button>
+            <!-- Audio toggle -->
+            <button id="sound-button" class="control-button" type="button" title="Toggle Sound Effects">🔊 Sound: ON</button>
+            <!-- Reset board without refreshing the page -->
+            <button id="reset-button" class="control-button" type="button" title="Start a New Round">🔄 New Game</button>
+        </section>
+
         <!-- Result panel -->
         <section id="result-screen" class="info-box hidden">
             <div id="result-header">

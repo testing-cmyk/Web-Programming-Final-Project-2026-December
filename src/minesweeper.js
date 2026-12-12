@@ -19,7 +19,7 @@ const RISKY_TILE_CONFIG = {
     }
 };
 
-// other variable setups:
+// Game State:
 const HIGH_STAKES_MULTIPLIER = 2;
 const METRICS_STORAGE_KEY = "riskyMinesweeperMetrics_v1";
 
@@ -37,6 +37,32 @@ let gameOver = false;
 
 window.onload = function() {
     startGame();
+}
+
+window.onload = function () {
+    loadSessionMetrics();
+    bindUIEvents();
+    renderStaticAssetPlaceholders();
+    startGame();
+};
+// Refresh prevention: warns the player before reloading or closing
+// whenever they have board progress so they do not lose their round.
+window.addEventListener("beforeunload", function (event) {
+    if (hasActiveProgress()) {
+        event.preventDefault();
+        // Required by standard browsers to trigger the confirmation dialog
+        event.returnValue = "";
+    }
+});
+function hasActiveProgress() {
+    return tilesClicked > 0 || flagsPlaced > 0 || gameOver;
+}
+function bindUIEvents() {
+    document.getElementById("flag-button").addEventListener("click", setFlag);
+    document.getElementById("gamble-button").addEventListener("click", toggleGambleMode);
+    document.getElementById("sound-button").addEventListener("click", toggleSound);
+    document.getElementById("reset-button").addEventListener("click", resetGame);
+    document.getElementById("reset-stats-button").addEventListener("click", resetSessionMetrics);
 }
 
 // please dont touch this gabriel
@@ -66,21 +92,58 @@ function startGame() {
             let tile = document.createElement("div");
             tile.id = r.toString() + "-" + c.toString();
             tile.addEventListener("click", clickTile);
+
+            applyTileBackground(tile, false);
+
+            tile.addEventListener("click", clickTile);
+            tile.addEventListener("contextmenu", rightClickTile);
+
             document.getElementById("board").append(tile);
             row.push(tile);
         }
         board.push(row);
     }
+    updateScoreUI();
+    updateMetricsUI();
+    updateControlsUI();
+}
 
-    console.log(board);
+function resetGame() {
+    tilesClicked = 0;
+    flagsPlaced = 0;
+    riskyTilesCount = 0;
+    riskyScore = 0;
+    totalScore = 0;
+    flagEnabled = false;
+    gameOver = false;
+    document.getElementById("flag-button").style.backgroundColor = "lightgray";
+    document.getElementById("result-screen").classList.add("hidden");
+    document.getElementById("result-screen").classList.remove("victory-theme", "bust-theme");
+    showStatusMessage("New round started! Uncover tiles or gamble on high-mine zones.");
+    startGame();
+}
+// Guarantees the player's very first click of a round never hits a mine
+function relocateMineFromFirstClick(clickedId) {
+    const index = minesLocation.indexOf(clickedId);
+    if (index === -1) {
+        return;
+    }
+    minesLocation.splice(index, 1);
+    while (minesLocation.length < minesCount) {
+        let r = Math.floor(Math.random() * rows);
+        let c = Math.floor(Math.random() * columns);
+        let candidateId = r.toString() + "-" + c.toString();
+        if (candidateId !== clickedId && !minesLocation.includes(candidateId)) {
+            minesLocation.push(candidateId);
+        }
+    }
 }
 
 function setFlag() {
     if (flagEnabled) {
         flagEnabled = false;
         document.getElementById("flag-button").style.backgroundColor = "lightgray";
-    }
-    else {
+    } else {
         flagEnabled = true;
         document.getElementById("flag-button").style.backgroundColor = "darkgray";
     }
