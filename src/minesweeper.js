@@ -1,3 +1,28 @@
+// Config stuff
+const BOARD_CONFIG = {
+    rows: 8,
+    columns: 8,
+    minesCount: 10
+};
+const RISKY_TILE_CONFIG = {
+    // Minimum nearby bombs required to qualify as a risky tile. 3, 4, and 5+ nearby bombs all reward risk; 4 and 5+ give massive bonuses.
+    // Change to 4 if 4+ bomb tiles to count.
+    threshold: 3,
+    // Risky score payout table by adjacent mine count
+    payouts: {
+        3: 3,    // Moderate risk (3 bombs nearby)
+        4: 10,   // High risk (4 bombs nearby)
+        5: 25,   // Extreme risk (5 bombs nearby)
+        6: 50,   // Jackpot (6 bombs nearby)
+        7: 75,   // Mega Jackpot (7 bombs nearby)
+        8: 100   // Ultimate Jackpot (8 bombs nearby)
+    }
+};
+
+// other variable setups:
+const HIGH_STAKES_MULTIPLIER = 2;
+const METRICS_STORAGE_KEY = "riskyMinesweeperMetrics_v1";
+
 let board = [];
 let rows = 8;
 let columns = 8;
@@ -14,13 +39,8 @@ window.onload = function() {
     startGame();
 }
 
+// please dont touch this gabriel
 function setMines() {
-    // minesLocation.push("2-2");
-    // minesLocation.push("2-3");
-    // minesLocation.push("5-6");
-    // minesLocation.push("3-4");
-    // minesLocation.push("1-1");
-
     let minesLeft = minesCount;
     while (minesLeft > 0) { 
         let r = Math.floor(Math.random() * rows);
@@ -40,11 +60,9 @@ function startGame() {
     document.getElementById("flag-button").addEventListener("click", setFlag);
     setMines();
 
-    //populate our board
     for (let r = 0; r < rows; r++) {
         let row = [];
         for (let c = 0; c < columns; c++) {
-            //<div id="0-0"></div>
             let tile = document.createElement("div");
             tile.id = r.toString() + "-" + c.toString();
             tile.addEventListener("click", clickTile);

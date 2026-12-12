@@ -38,6 +38,18 @@ h1 {
     background-color: darkgrey;
 }
 
+.tile-risky {
+    background-color: #ffe8a3;
+    box-shadow: inset 0 0 0 2px goldenrod;
+}
+.tile-risky-high {
+    background-color: #ffd54f;
+    box-shadow: inset 0 0 0 3px darkorange;
+}
+.tile-mine-exploded {
+    background-color: red;
+}
+
 .x1 {
     color: blue;
 }
