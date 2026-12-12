@@ -160,6 +160,36 @@ function setFlag() {
     }
 }
 
+
+function toggleGambleMode() {
+    // Lock gamble stakes once the first tile has been uncovered so players cannot toggle mid-round
+    if (tilesClicked > 0 || gameOver) {
+        showStatusMessage("Start a New Game to change High-Stakes Gamble mode.");
+        return;
+    }
+
+    highStakesMode = !highStakesMode;
+    updateControlsUI();
+    showStatusMessage(
+        highStakesMode
+            ? "🎲 High-Stakes ON! Risky tiles pay 2x, but hitting a mine busts your score to 0."
+            : "Standard Stakes ON. Risky tiles award normal bonus points."
+    );
+}
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    updateControlsUI();
+}
+
+function rightClickTile(event) {
+    event.preventDefault();
+    if (gameOver || this.classList.contains("tile-clicked")) {
+        return;
+    }
+    toggleTileFlag(this);
+}
+
 function clickTile() {
     if (gameOver || this.classList.contains("tile-clicked")) {
         return;
@@ -198,6 +228,106 @@ function revealMines() {
             if (minesLocation.includes(tile.id)) {
                 tile.innerText = "💣";
                 tile.style.backgroundColor = "red";                
+            }
+        }
+    }
+}
+
+
+function getRiskyTilePoints(minesFound) {
+    if (RISKY_TILE_CONFIG.payouts[minesFound] !== undefined) {
+        return RISKY_TILE_CONFIG.payouts[minesFound];
+    }
+    return minesFound >= 6 ? 50 : 0;
+}
+
+function applyRiskyTileReward(tile, minesFound) {
+    const multiplier = highStakesMode ? HIGH_STAKES_MULTIPLIER : 1;
+    const pointsAwarded = getRiskyTilePoints(minesFound) * multiplier;
+
+    riskyTilesCount += 1;
+    riskyScore += pointsAwarded;
+
+    // Visual highlight for risky tiles (extra glow for 4+ and 5+ nearby bombs)
+    tile.classList.add("tile-risky");
+    if (minesFound >= 4) {
+        tile.classList.add("tile-risky-high");
+    }
+
+    // Optional corner badge image if user configured IMAGE_ASSETS.riskyTileBadge
+    if (IMAGE_ASSETS.riskyTileBadge.trim() !== "") {
+        const badge = document.createElement("img");
+        badge.src = IMAGE_ASSETS.riskyTileBadge;
+        badge.alt = "Risky Tile";
+        badge.className = "risky-badge-icon";
+        badge.onerror = function () {
+            badge.remove();
+        };
+        tile.appendChild(badge);
+    }
+}
+
+/* =========================================================
+   8. VICTORY & GAME OVER OUTCOMES
+   ========================================================= */
+function handleVictory() {
+    gameOver = true;
+    totalScore = riskyScore + tilesClicked;
+
+    const completedAt = formatTimestamp(new Date());
+    sessionMetrics.successCount += 1;
+    sessionMetrics.lastCompletionTimestamp = completedAt + " (Cleared)";
+    saveSessionMetrics();
+
+    document.getElementById("mines-count").innerText = "Cleared";
+    playSound("victory");
+
+    updateScoreUI();
+    updateMetricsUI();
+    updateControlsUI();
+
+    showStatusMessage("🏆 Board Cleared! You locked in " + totalScore + " total points!");
+    showResultScreen(true, completedAt, riskyScore);
+}
+
+function handleGameOver(triggeredTile) {
+    gameOver = true;
+    revealMines(triggeredTile);
+
+    // Gambling bust: hitting a mine forfeits the unbanked risky gamble points
+    const forfeitedRiskyPoints = riskyScore;
+    riskyScore = 0;
+    totalScore = highStakesMode ? 0 : tilesClicked;
+
+    const completedAt = formatTimestamp(new Date());
+    sessionMetrics.failCount += 1;
+    sessionMetrics.lastCompletionTimestamp = completedAt + " (Failed)";
+    saveSessionMetrics();
+
+    playSound("mineExplosion");
+
+    updateScoreUI();
+    updateMetricsUI();
+    updateControlsUI();
+
+    showStatusMessage("💥 BOOM! Hit a mine and busted " + forfeitedRiskyPoints + " risky gamble points!");
+    showResultScreen(false, completedAt, forfeitedRiskyPoints);
+}
+
+function revealMines(triggeredTile) {
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < columns; c++) {
+            let tile = board[r][c];
+            if (minesLocation.includes(tile.id)) {
+                tile.classList.add("tile-mine-exploded");
+                tile.style.backgroundColor = "red";
+
+                if (triggeredTile && tile.id === triggeredTile.id) {
+                    const explodedAsset = IMAGE_ASSETS.mineExploded || IMAGE_ASSETS.mine;
+                    renderAssetOrEmoji(tile, explodedAsset, "💥", "custom-asset-icon");
+                } else {
+                    renderAssetOrEmoji(tile, IMAGE_ASSETS.mine, "💣", "custom-asset-icon");
+                }
             }
         }
     }

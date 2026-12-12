@@ -1,16 +1,87 @@
+/* Global stuff */
 body {
     font-family: Arial, Helvetica, sans-serif;
     font-weight: bold;
     text-align: center;
     margin: 12px;
 }
+
 h1 {
     margin: 8px 0 10px 0;
 }
+
 .hidden {
     display: none;
 }
 
+/* score and status */
+.info-box {
+    box-sizing: border-box;
+    width: 420px;
+    margin: 10px auto;
+    padding: 8px 10px;
+    border: 4px solid darkgray;
+    background-color: lightgray;
+    font-size: 14px;
+}
+
+.stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.score-total-row {
+    font-size: 18px;
+    padding: 4px 0;
+    border-top: 2px solid whitesmoke;
+    border-bottom: 2px solid whitesmoke;
+    margin-bottom: 6px;
+}
+
+.formula-hint {
+    font-size: 12px;
+    color: #444444;
+}
+
+#risky-legend {
+    font-size: 12px;
+    color: #333333;
+    margin-bottom: 4px;
+}
+
+#status-message {
+    font-size: 13px;
+    color: navy;
+    min-height: 18px;
+}
+
+.timestamp-row {
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.metrics-actions {
+    margin-top: 4px;
+}
+
+#reset-stats-button {
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: bold;
+    font-size: 12px;
+    padding: 4px 8px;
+    background-color: whitesmoke;
+    border: 2px solid darkgray;
+    cursor: pointer;
+}
+
+#reset-stats-button:hover {
+    background-color: #e2e2e2;
+}
+
+/* game board */
 #board {
     width: 400px;
     height: 400px;
@@ -27,29 +98,42 @@ h1 {
     height: 48px;
     border: 1px solid whitesmoke;
 
-    /* text */
+    /* text and other elements */
     font-size: 30px;
     display: flex;
     justify-content: center;
     align-items: center;
+
+    /* support custom image backgrounds & badges */
+    position: relative;
+    cursor: pointer;
+    user-select: none;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
 }
 
 .tile-clicked {
     background-color: darkgrey;
 }
 
+/* Risky Tile Highlights (Gambling Reward Visuals) */
 .tile-risky {
     background-color: #ffe8a3;
     box-shadow: inset 0 0 0 2px goldenrod;
 }
+
 .tile-risky-high {
     background-color: #ffd54f;
     box-shadow: inset 0 0 0 3px darkorange;
 }
+
 .tile-mine-exploded {
     background-color: red;
 }
 
+
+/* tile numer colors */
 .x1 {
     color: blue;
 }
@@ -92,6 +176,7 @@ h1 {
     align-items: center;
     gap: 8px;
 }
+
 #flag-button {
     width: 100px;
     height: 50px;
@@ -103,6 +188,7 @@ h1 {
     justify-content: center;
     align-items: center;
 }
+
 .control-button {
     height: 50px;
     padding: 0 12px;
@@ -117,27 +203,33 @@ h1 {
     align-items: center;
     gap: 4px;
 }
+
 .control-button:hover,
 #flag-button:hover {
     filter: brightness(0.95);
 }
+
 .control-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
+
 .gamble-active {
     background-color: #ffd54f;
     box-shadow: inset 0 0 0 2px darkorange;
 }
 
+/* game over screen */
 #result-screen.victory-theme {
     background-color: #d4edda;
     border-color: green;
 }
+
 #result-screen.bust-theme {
     background-color: #f8d7da;
     border-color: red;
 }
+
 #result-header {
     display: flex;
     justify-content: center;
@@ -145,22 +237,43 @@ h1 {
     gap: 8px;
     margin-bottom: 6px;
 }
+
 #result-header h2 {
     margin: 0;
     font-size: 20px;
 }
+
 #result-icon {
     font-size: 28px;
     display: inline-flex;
     align-items: center;
 }
+
 #result-screen p {
     margin: 4px 0;
 }
+
 /* Custom image sizing when user fills IMAGE_ASSETS paths in minesweeper.js */
 .custom-asset-icon {
     width: 32px;
     height: 32px;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.ui-asset-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.risky-badge-icon {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
     object-fit: contain;
     pointer-events: none;
 }
